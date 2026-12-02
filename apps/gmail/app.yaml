@@ -1,6 +1,9 @@
 title: Gmail
 description: Connect your Google account. Jamie answers your mail with drafts.
 icon: mail
+# What the package store shows for the app: the square on its card.
+screenshots:
+  - file: screenshots/cover.png
 entry: src/App.tsx
 grants:
   workflows: []
