@@ -323,7 +323,9 @@ function resource(m: Stored): GMessage & { snippet: string } {
 }
 
 /** Gmail's search, enough of it: words, from:, to: (and to:me), subject:,
- *  in:, category:primary, after:, before:, `-` before a term or a group,
+ *  in:, category: (Primary is CATEGORY_PERSONAL; mail with no category label,
+ *  as in a mailbox with the tabs off, is in none), after:, before:, `-`
+ *  before a term or a group,
  *  `( … )`, and OR, which binds tighter than the space between terms. */
 function matches(box: Mailbox, m: Stored, q: string): boolean {
   if (!m.searchable) return false;
@@ -342,7 +344,7 @@ function matches(box: Mailbox, m: Stored, q: string): boolean {
       : k === "to" && v === "me" ? ["To", "Cc"].some((h) => addressesOf(get(m.headers, h)).some((a) => base(a.address) === box.address))
       : k === "to" ? [header("To"), header("Cc")].some((h) => h.includes(v))
       : k === "subject" ? header("Subject").includes(v)
-      : k === "category" ? v === "primary" && !["CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL", "CATEGORY_UPDATES", "CATEGORY_FORUMS"].some((c) => labels.has(c))
+      : k === "category" ? labels.has(v === "primary" ? "CATEGORY_PERSONAL" : `CATEGORY_${v.toUpperCase()}`)
       : k === "" ? `${header("Subject")} ${(m.text ?? "").toLowerCase()}`.includes(v)
       : false;
   };
@@ -818,6 +820,40 @@ describe("Replies' own rules", () => {
     assert.deepEqual(answerOf({}, { status: "success" }), { text: "Done.", failed: false });
     assert.deepEqual(answerOf(view, { status: "error", error: { message: "out of credits" } }), { text: "Jamie couldn't finish this: out of credits", failed: true });
     assert.deepEqual(answerOf(view, { status: "cancelled" }), { text: "Jamie couldn't finish this.", failed: true });
+  });
+
+  it("answers the inbox's mail to the person, with Gmail's tabs on or off, and none from the other tabs", () => {
+    const box: Mailbox = { address: "fay@acme.example", name: "Fay", scopes: [], messages: new Map(), drafts: new Map() };
+    const add = (id: string, labelIds: string[], to = "fay@acme.example"): Stored => {
+      const m: Stored = { id, threadId: id, labelIds, internalDate: 0, headers: [["From", "bob@acme.example"], ["To", to]], text: "", searchable: true };
+      box.messages.set(id, m);
+      return m;
+    };
+    const taken = (m: Stored, q = DEFAULT_SEARCH) => matches(box, m, q);
+    assert.equal(taken(add("primary", ["INBOX", "CATEGORY_PERSONAL"])), true);
+    const noTabs = add("no-tabs", ["INBOX"]);
+    assert.equal(taken(noTabs), true, "a mailbox with the tabs off: mail in no category");
+    for (const c of ["PROMOTIONS", "SOCIAL", "UPDATES", "FORUMS"]) assert.equal(taken(add(c, ["INBOX", `CATEGORY_${c}`])), false, `not ${c}`);
+    assert.equal(taken(add("archived", ["CATEGORY_PERSONAL"])), false, "not outside the inbox");
+    assert.equal(taken(add("to-kim", ["INBOX", "CATEGORY_PERSONAL"], "kim@acme.example")), false, "not mail to someone else");
+    assert.equal(taken(noTabs, "in:inbox category:primary to:me"), false, "the old default took none of it");
+  });
+
+  it("moves a person on the old default search to the new one, and keeps a search they wrote", async () => {
+    const { DatabaseSync } = await import("node:sqlite");
+    const db = new DatabaseSync(":memory:");
+    const dir = join(HERE, "apps/gmail/db");
+    const files = (await readdir(dir)).filter((f) => f.endsWith(".sql")).sort();
+    const at = files.indexOf("005-search.sql");
+    assert.ok(at > 0);
+    for (const f of files.slice(0, at)) db.exec(await readFile(join(dir, f), "utf8"));
+    const add = db.prepare("INSERT INTO people (actor, search, updated_at) VALUES (?, ?, ?)");
+    add.run("fay", "in:inbox category:primary to:me", "2026-12-01T00:00:00.000Z");
+    add.run("hal", "from:boss@acme.example", "2026-12-01T00:00:00.000Z");
+    for (const f of files.slice(at)) db.exec(await readFile(join(dir, f), "utf8"));
+    const rows = db.prepare("SELECT actor, search FROM people ORDER BY actor").all() as Array<{ actor: string; search: string }>;
+    assert.deepEqual(rows.map((r) => [r.actor, r.search]), [["fay", DEFAULT_SEARCH], ["hal", "from:boss@acme.example"]]);
+    db.close();
   });
 
   it("opens Gmail at the person's drafts, or at a thread, in the account they connected", () => {

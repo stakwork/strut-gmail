@@ -1,12 +1,12 @@
 import { z, defineStep } from "strut";
 import { asCtx, requireOwnApp } from "./_gmail.js";
-import { INSTRUCTIONS_MAX, SEARCH_MAX, dbOf, personOf, saveSettings, type ReplyCtx } from "./_replies.js";
+import { DEFAULT_SEARCH, INSTRUCTIONS_MAX, SEARCH_MAX, dbOf, personOf, saveSettings, type ReplyCtx } from "./_replies.js";
 
 export default defineStep({
   type: "stadeum/gmail/save",
   description:
     "Change the person's own choices for Replies, from the Gmail app, by the person themselves: `replies` on or off, `ask` (Email Jamie) on or off, `choice` (who gets a reply without a click), the `search` it answers " +
-    "(empty: `in:inbox category:primary to:me`), their own `instructions`. Answers with all of them.",
+    `(empty: \`${DEFAULT_SEARCH}\`), their own \`instructions\`. Answers with all of them.`,
   effect: "write",
   input: z.object({
     replies: z.boolean().optional(),

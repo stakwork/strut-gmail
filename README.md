@@ -51,7 +51,7 @@ Three rules hold in every step (the plan's §6):
 | `steps/_ask.ts` | What the Email Jamie steps share: the +jamie address, the answer's mark, the turns, what an answer says |
 | `concepts/Mail Replies.md` | How to answer: tone, length, what to hand to the person, when to say nothing |
 | `concepts/Email.md` | Under `Job`: how a job uses the four mail tools when a person asks in a chat |
-| `apps/gmail/` | **Gmail**, every person's app (below), and its database (`db/001-replies.sql`, `db/002-send.sql`, `db/003-ask.sql`, `db/004-tries.sql`) |
+| `apps/gmail/` | **Gmail**, every person's app (below), and its database (`db/001-replies.sql`, `db/002-send.sql`, `db/003-ask.sql`, `db/004-tries.sql`, `db/005-search.sql`) |
 
 ## The mail steps
 
@@ -186,10 +186,14 @@ a click ("Send", below).
 `workflows/reply.yaml`, run as the person, on their own mailbox:
 
 1. **`look`** reads the person's choices. With Replies on, it looks for
-   mail under their search (`in:inbox category:primary to:me` unless they
-   changed it) from `since`, by `new`'s rule, and gives the new messages'
-   ids. Off, it reads no mail and hands back an empty `since`, so turning
-   it on again starts from then, with no backlog.
+   mail under their search from `since`, by `new`'s rule, and gives the new
+   messages' ids. Off, it reads no mail and hands back an empty `since`, so
+   turning it on again starts from then, with no backlog. Unless the person
+   changed it, the search is `in:inbox to:me -category:promotions
+   -category:social -category:updates -category:forums`: the inbox's mail
+   to them, but none of Gmail's other tabs. Not `category:primary`, which a
+   mailbox with the tabs off has no mail in. `db/005-search.sql` moved the
+   people on that old default to this one.
 2. For each message, oldest first, **`reply-one`**:
    - **`context`** stands down, and nothing else runs, for the mailbox's own
      mail, a list's or a machine's, one answered before, or one its thread
@@ -727,11 +731,19 @@ Settled on the way:
 - **The address.** `users.getProfile` gives `emailAddress` with
   `gmail.readonly` ([getProfile][profile]).
 
+Seen with a real account (2026-12-02):
+
+- **Connect works** end to end, through stadeum's seam and Google, on a
+  Google app not yet verified.
+- **A mailbox with Gmail's tabs off has mail in no category.** A message
+  in its inbox to the person matched `in:inbox` and `to:me`, and none of
+  `category:primary`, `updates`, `social`, `promotions` or `forums`. So
+  the default search leaves the four other tabs out instead of asking for
+  Primary, and the fake puts mail with no category label in none.
+
 Still to check, with a real account:
 
-- Connect and Disconnect end to end, through stadeum's seam and Google.
-  The tests stand in for both: the app's links are checked, and the token
-  is written as the seam writes it;
+- Disconnect end to end, through Google. The tests stand in for it;
 - that a connection lasts past an hour: strut renews `GOOGLE_TOKEN`
   through the seam. No test here refreshes one;
 - that `after:` reads the same time as a message's `internalDate`. `new`

@@ -10,7 +10,7 @@ export default defineStep({
     "Each message comes with `mine` (this mailbox sent it) and `machine` (a list or a machine did). Drafts are never handed over.",
   effect: "read",
   input: z.object({
-    search: z.string().max(1_000).describe("A Gmail search, as in Gmail's search box: `in:inbox category:primary`. Empty for all mail"),
+    search: z.string().max(1_000).describe("A Gmail search, as in Gmail's search box: `in:inbox to:me`. Empty for all mail"),
     since: z.string().max(20_000).optional().describe("Where the last call stopped: its `since`, passed back as it was"),
   }),
   output: z.object({

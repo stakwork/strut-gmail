@@ -14,8 +14,14 @@ import { APP, addressesOf, header, idsOf, isDraft, isMachine, isMine, mailOf, pl
 
 /** The package's page on how to answer mail; a box adds pages under it. */
 export const PAGE = "Mail Replies";
-/** The mail Replies answers, unless the person says otherwise. */
-export const DEFAULT_SEARCH = "in:inbox category:primary to:me";
+/**
+ * The mail Replies answers, unless the person says otherwise: the inbox's
+ * mail to them, but none of Gmail's other tabs. Not `category:primary`: a
+ * mailbox with the tabs turned off has mail in no category at all, and
+ * `category:primary` matches none of it. `db/005-search.sql` moved the
+ * people on that old default to this one.
+ */
+export const DEFAULT_SEARCH = "in:inbox to:me -category:promotions -category:social -category:updates -category:forums";
 
 /** The most of one page's words, and of all of them, that go to the model. */
 const PAGE_MAX = 8_000;
